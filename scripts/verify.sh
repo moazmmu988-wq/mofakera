@@ -48,11 +48,19 @@ echo "== 4. instrumented UI flow on the emulator"
 # الـAPK اللي اتثبت فوق موقّع بمفتاح الإصدار، ونسخة الاختبار موقعة بمفتاح الديبج،
 # فلازم نشيله الأول قبل تثبيت نسخة الاختبار.
 adb uninstall $PKG || true
-gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace || fail "instrumented test failed"
+gradle :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon --stacktrace || fail "instrumented test failed"
 
 echo "== 5. screenshots the test took on the device"
-adb pull /data/local/tmp/mofakera-shots screens/device || adb pull /sdcard/Android/data/$PKG/files/shots screens/device || fail "no device screenshots"
+mkdir -p screens/device
+adb pull /data/local/tmp/mofakera-shots screens/device > /dev/null 2>&1 || true
+for f in $(adb shell run-as $PKG ls files/shots 2>/dev/null | tr -d '\r'); do
+  adb exec-out run-as $PKG cat "files/shots/$f" > "screens/device/$f" 2>/dev/null || rm -f "screens/device/$f"
+done
+adb pull /sdcard/Android/data/$PKG/files/shots screens/device > /dev/null 2>&1 || true
+COUNT=$(ls screens/device/*.png 2>/dev/null | wc -l | tr -d ' ')
+echo "DEVICE_SCREENSHOTS=$COUNT"
 ls -l screens/device || true
+[ "$COUNT" -ge 5 ] && pass "device screenshots ($COUNT)" || fail "few device screenshots ($COUNT)"
 
 echo "== 6. what the app logged on the device"
 adb logcat -d | grep -E 'Mofakera|FATAL EXCEPTION' | tail -60

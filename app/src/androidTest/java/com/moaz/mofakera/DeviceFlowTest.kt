@@ -39,27 +39,32 @@ class DeviceFlowTest {
         ctx.getSharedPreferences("mofakera_v1", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
+    private fun saveTo(file: File, bitmap: Bitmap) {
+        file.parentFile?.mkdirs()
+        FileOutputStream(file).use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) }
+    }
+
     /**
-     * صورة من شاشة الجهاز نفسه. وبتتحفظ بره مجلد التطبيق كمان،
-     * لأن التطبيق بيتشال في آخر الاختبار وملفاته معاه.
+     * صورة من شاشة الجهاز نفسه. بتتحفظ في مكانين: جوه مجلد التطبيق
+     * (مقروء من بره بـ run-as لأن نسخة الاختبار debuggable)، ومحاولة في
+     * /data/local/tmp كمان.
      */
     private fun shot(name: String) {
         val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
         val bitmap = ui.takeScreenshot() ?: return
 
-        val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
-        FileOutputStream(File(dir, "$name.png")).use { out ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        saveTo(File(File(ctx.filesDir, "shots"), "$name.png"), bitmap)
+        runCatching { saveTo(File(File(ctx.getExternalFilesDir(null), "shots"), "$name.png"), bitmap) }
+        runCatching {
+            ui.executeShellCommand("mkdir -p /data/local/tmp/mofakera-shots").use { pfd ->
+                ParcelFileDescriptor.AutoCloseInputStream(pfd).readBytes()
+            }
+            val pipe = ui.executeShellCommand("cat > /data/local/tmp/mofakera-shots/$name.png")
+            FileOutputStream(pipe.fileDescriptor).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+            pipe.close()
         }
-
-        ui.executeShellCommand("mkdir -p /data/local/tmp/mofakera-shots").use { pfd ->
-            runCatching { ParcelFileDescriptor.AutoCloseInputStream(pfd).readBytes() }
-        }
-        val pipe = ui.executeShellCommand("cat > /data/local/tmp/mofakera-shots/$name.png")
-        FileOutputStream(pipe.fileDescriptor).use { out ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-        }
-        runCatching { pipe.close() }
         bitmap.recycle()
     }
 
