@@ -25,8 +25,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.9'
-      - name: Compile only (fast fail)
-        run: gradle :app:compileDebugKotlin --no-daemon --stacktrace
+      - name: Compile app and instrumented tests (fast fail)
+        run: |
+          gradle :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin --no-daemon --stacktrace
 
   test:
     needs: compile
@@ -42,7 +43,11 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Unit tests, UI flow test and screenshots
-        run: gradle :app:testDebugUnitTest -Proborazzi.test.record=true --no-daemon --stacktrace
+        run: |
+          gradle :app:testDebugUnitTest -Proborazzi.test.record=true --no-daemon --stacktrace || {
+            echo "first attempt failed (Robolectric downloads its android-all jar at test time); retrying once"
+            gradle :app:testDebugUnitTest -Proborazzi.test.record=true --no-daemon --stacktrace
+          }
       - name: List screenshots
         if: always()
         run: ls -l app/build/screenshots || true
