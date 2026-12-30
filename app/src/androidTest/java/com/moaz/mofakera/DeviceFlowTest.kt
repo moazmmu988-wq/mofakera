@@ -23,7 +23,7 @@ import java.io.FileOutputStream
 
 /**
  * بيمشي على التطبيق الحقيقي على جهاز/محاكي أندرويد: كتابة عربي، حفظ، بحث،
- * تعديل، تثبيت، حذف بتأكيد، وإعادة فتح. وبيحفظ صور من الشاشة.
+ * تعديل، تثبيت، حذف بتأكيد، وإعادة فتح. وبيحفظ صور من شاشة الجهاز.
  */
 @RunWith(AndroidJUnit4::class)
 class DeviceFlowTest {
@@ -40,26 +40,55 @@ class DeviceFlowTest {
     }
 
     /**
-     * صورة من شاشة الجهاز نفسه. وبتنسخ بره مجلد التطبيق كمان، لأن
-     * التطبيق بيتشال في آخر الاختبار وملفاته معاه.
+     * صورة من شاشة الجهاز نفسه. وبتتحفظ بره مجلد التطبيق كمان،
+     * لأن التطبيق بيتشال في آخر الاختبار وملفاته معاه.
      */
     private fun shot(name: String) {
         val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
         val bitmap = ui.takeScreenshot() ?: return
+
         val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
-        val file = File(dir, "$name.png")
-        FileOutputStream(file).use { out ->
+        FileOutputStream(File(dir, "$name.png")).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
+
+        ui.executeShellCommand("mkdir -p /data/local/tmp/mofakera-shots").use { pfd ->
+            runCatching { ParcelFileDescriptor.AutoCloseInputStream(pfd).readBytes() }
+        }
+        val pipe = ui.executeShellCommand("cat > /data/local/tmp/mofakera-shots/$name.png")
+        FileOutputStream(pipe.fileDescriptor).use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        runCatching { pipe.close() }
         bitmap.recycle()
-        val pfd: ParcelFileDescriptor = ui.executeShellCommand(
-            "mkdir -p /data/local/tmp/mofakera-shots && cp " + file.absolutePath +
-                " /data/local/tmp/mofakera-shots/" + name + ".png"
-        )
-        runCatching { ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() } }
     }
 
     private fun store() = NotesStore(ctx)
+
+    /** الكتابة على الجهاز ممكن تلاقي الكيبورد لسه متوصلش، فبنعيد المحاولة. */
+    private fun type(text: String, tag: String = "editor_field") {
+        var last: Throwable? = null
+        repeat(4) {
+            try {
+                compose.onNodeWithTag(tag).performClick()
+                compose.waitForIdle()
+                Thread.sleep(400)
+                compose.onNodeWithTag(tag).performTextInput(text)
+                compose.waitForIdle()
+                return
+            } catch (t: Throwable) {
+                last = t
+                Thread.sleep(700)
+            }
+        }
+        throw AssertionError("could not type into $tag", last)
+    }
+
+    private fun tap(tag: String) {
+        compose.onNodeWithTag(tag).performClick()
+        compose.waitForIdle()
+        Thread.sleep(300)
+    }
 
     @Test
     fun writeSearchEditPinDeleteAndReopen() {
@@ -67,57 +96,48 @@ class DeviceFlowTest {
         shot("01-empty")
 
         // 1. مفكرة جديدة بالعربي
-        compose.onNodeWithTag("fab_new").performClick()
-        compose.waitForIdle()
+        tap("fab_new")
         shot("02-new-note")
-        compose.onNodeWithTag("editor_field").performTextInput("مذاكرة رياضة كل يوم الساعة 6\nالمكان: النادي، وبعدين فطار")
-        compose.waitForIdle()
+        type("مذاكرة رياضة كل يوم الساعة 6\nالمكان: النادي، وبعدين فطار")
         shot("03-typing")
-        compose.onNodeWithTag("save").performClick()
-        compose.waitForIdle()
+        tap("save")
         compose.onNodeWithText("مذاكرة رياضة كل يوم الساعة 6").assertIsDisplayed()
         assertEquals(1, store().notes.value.size)
         shot("04-one-note")
 
         // 2. مفكرة تانية وتالتة
-        compose.onNodeWithTag("fab_new").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("editor_field").performTextInput("قايمة مشتريات\nلبن وعيش وجبنة وبيض")
-        compose.onNodeWithTag("save").performClick()
-        compose.waitForIdle()
+        tap("fab_new")
+        type("قايمة مشتريات\nلبن وعيش وجبنة وبيض")
+        tap("save")
 
-        compose.onNodeWithTag("fab_new").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("editor_field").performTextInput("فكرة تطبيق\nتطبيق يحسب المصاريف اليومية")
-        compose.onNodeWithTag("save").performClick()
-        compose.waitForIdle()
+        tap("fab_new")
+        type("فكرة تطبيق\nتطبيق يحسب المصاريف اليومية")
+        tap("save")
         assertEquals(3, store().notes.value.size)
         shot("05-three-notes")
 
         // 3. البحث بإملاء مختلف: رياضه بدل رياضة
-        compose.onNodeWithTag("search").performTextInput("رياضه")
-        compose.waitForIdle()
+        type("رياضه", "search")
         compose.onNodeWithText("مذاكرة رياضة كل يوم الساعة 6").assertIsDisplayed()
         compose.onNodeWithText("قايمة مشتريات").assertDoesNotExist()
         shot("06-search")
-        compose.onNodeWithTag("search_clear").performClick()
-        compose.waitForIdle()
+        tap("search_clear")
         compose.onNodeWithText("قايمة مشتريات").assertIsDisplayed()
 
         // 4. تعديل
         compose.onNodeWithText("مذاكرة رياضة كل يوم الساعة 6").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("editor_field").performTextInput(" وبعدين فطار")
-        compose.onNodeWithTag("save").performClick()
-        compose.waitForIdle()
+        Thread.sleep(400)
+        type(" وبعدين فطار")
+        tap("save")
         assertTrue(store().notes.value.any { it.body.contains("وبعدين فطار") })
 
         // 5. تثبيت
         compose.onNodeWithText("مذاكرة رياضة كل يوم الساعة 6").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("pin").performClick()
-        compose.onNodeWithTag("save").performClick()
-        compose.waitForIdle()
+        Thread.sleep(400)
+        tap("pin")
+        tap("save")
         assertTrue(store().notes.value.first().pinned)
         assertEquals("مذاكرة رياضة كل يوم الساعة 6", store().notes.value.first().title)
         shot("07-pinned")
@@ -125,16 +145,15 @@ class DeviceFlowTest {
         // 6. حذف: إلغاء الأول، وبعدين تأكيد
         compose.onNodeWithText("فكرة تطبيق").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("delete").performClick()
+        Thread.sleep(400)
+        tap("delete")
         compose.onNodeWithText("تحذف المفكرة؟").assertIsDisplayed()
         shot("08-delete-confirm")
-        compose.onNodeWithTag("cancel_delete").performClick()
-        compose.waitForIdle()
+        tap("cancel_delete")
         assertEquals(3, store().notes.value.size)
 
-        compose.onNodeWithTag("delete").performClick()
-        compose.onNodeWithTag("confirm_delete").performClick()
-        compose.waitForIdle()
+        tap("delete")
+        tap("confirm_delete")
         assertEquals(2, store().notes.value.size)
         assertFalse(store().notes.value.any { it.title == "فكرة تطبيق" })
         shot("09-after-delete")
