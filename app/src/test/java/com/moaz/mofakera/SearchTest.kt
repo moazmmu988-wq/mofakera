@@ -33,7 +33,7 @@ class SearchTest {
         val n = note("مذاكرة رياضة كل يوم الساعة 6")
         assertTrue(matchesQuery(n, "رياضه"))
         assertTrue(matchesQuery(n, "مذاكره"))
-        assertTrue(matchesQuery(n, "الرياضة".dropLast(1)))
+        assertTrue(matchesQuery(n, "الساعه 6"))
     }
 
     @Test
@@ -55,7 +55,8 @@ class SearchTest {
         val b = Note("b", "قايمة مشتريات", 2L, 2L)
         val c = Note("c", "فكرة تطبيق", 1L, 1L)
         val list = NotesStore.order(listOf(a, b, c))
-        assertEquals(listOf("a", "b", "c"), filterNotes(list, "مذاكره").map { it.id })
+        assertEquals(listOf("a", "b", "c"), list.map { it.id })
+        assertEquals(listOf("a"), filterNotes(list, "مذاكره").map { it.id })
     }
 
     @Test

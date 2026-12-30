@@ -39,7 +39,7 @@ class FlowTest {
         // مفكرة جديدة
         compose.onNodeWithTag("fab_new").performClick()
         compose.mainClock.advanceTimeBy(400)
-        compose.onNodeWithTag("editor_field").performTextInput("مذاكرة رياضة كل يوم الساعة 6")
+        compose.onNodeWithTag("editor_field").performTextInput("مذاكرة رياضة كل يوم الساعة 6\nالمكان: النادي")
         compose.onNodeWithTag("save").performClick()
         compose.waitForIdle()
 
