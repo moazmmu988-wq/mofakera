@@ -51,7 +51,7 @@ adb uninstall $PKG || true
 gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace || fail "instrumented test failed"
 
 echo "== 5. screenshots the test took on the device"
-adb pull /sdcard/Android/data/$PKG/files/shots screens/device || fail "no device screenshots"
+adb pull /data/local/tmp/mofakera-shots screens/device || adb pull /sdcard/Android/data/$PKG/files/shots screens/device || fail "no device screenshots"
 ls -l screens/device || true
 
 echo "== 6. what the app logged on the device"

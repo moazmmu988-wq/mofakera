@@ -2,13 +2,11 @@ package com.moaz.mofakera
 
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -41,13 +39,24 @@ class DeviceFlowTest {
         ctx.getSharedPreferences("mofakera_v1", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
+    /**
+     * صورة من شاشة الجهاز نفسه. وبتنسخ بره مجلد التطبيق كمان، لأن
+     * التطبيق بيتشال في آخر الاختبار وملفاته معاه.
+     */
     private fun shot(name: String) {
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val bitmap = ui.takeScreenshot() ?: return
         val dir = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
-        FileOutputStream(File(dir, "$name.png")).use { out ->
+        val file = File(dir, "$name.png")
+        FileOutputStream(file).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
         bitmap.recycle()
+        val pfd: ParcelFileDescriptor = ui.executeShellCommand(
+            "mkdir -p /data/local/tmp/mofakera-shots && cp " + file.absolutePath +
+                " /data/local/tmp/mofakera-shots/" + name + ".png"
+        )
+        runCatching { ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() } }
     }
 
     private fun store() = NotesStore(ctx)
