@@ -45,6 +45,9 @@ CRASH_A=$(adb logcat -d | grep -c 'FATAL EXCEPTION' || true)
 echo "CRASHES_AFTER_RELEASE_LAUNCH=$CRASH_A"
 
 echo "== 4. instrumented UI flow on the emulator"
+# الـAPK اللي اتثبت فوق موقّع بمفتاح الإصدار، ونسخة الاختبار موقعة بمفتاح الديبج،
+# فلازم نشيله الأول قبل تثبيت نسخة الاختبار.
+adb uninstall $PKG || true
 gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace || fail "instrumented test failed"
 
 echo "== 5. screenshots the test took on the device"

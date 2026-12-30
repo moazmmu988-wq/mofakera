@@ -66,6 +66,12 @@ android {
     }
 }
 
+// مكتبة البروفايلات بتيجي مع Compose وبتحط صلاحية DUMP في المانيفست.
+// التطبيق مش محتاجها، فبنشيلها خالص عشان يفضل صفر صلاحيات.
+configurations.configureEach {
+    exclude(group = "androidx.profileinstaller")
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.1")
