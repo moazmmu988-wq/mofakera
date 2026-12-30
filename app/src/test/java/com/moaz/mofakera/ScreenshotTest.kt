@@ -34,7 +34,7 @@ class ScreenshotTest {
         Note("3", "فكرة تطبيق\nتطبيق يحسب المصاريف اليومية ويوريك انت صرفت كام", now - 90_000_000, now - 90_000_000)
     )
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
+    private fun shot(name: String, content: @Composable () -> Unit): Unit {
         compose.setContent {
             MofakeraTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -46,34 +46,44 @@ class ScreenshotTest {
     }
 
     @Test
-    fun emptyList() = shot("01-empty") {
-        NotesScreen(notes = emptyList(), query = "", onQuery = {}, onOpen = {}, onNew = {})
+    fun emptyList() {
+        shot("01-empty") {
+            NotesScreen(notes = emptyList<Note>(), query = "", onQuery = {}, onOpen = {}, onNew = {})
+        }
     }
 
     @Test
-    fun listWithNotes() = shot("02-list") {
-        NotesScreen(notes = sample(), query = "", onQuery = {}, onOpen = {}, onNew = {})
+    fun listWithNotes() {
+        shot("02-list") {
+            NotesScreen(notes = sample(), query = "", onQuery = {}, onOpen = {}, onNew = {})
+        }
     }
 
     @Test
-    fun searchResults() = shot("03-search") {
-        NotesScreen(notes = sample(), query = "رياضه", onQuery = {}, onOpen = {}, onNew = {})
+    fun searchResults() {
+        shot("03-search") {
+            NotesScreen(notes = sample(), query = "رياضه", onQuery = {}, onOpen = {}, onNew = {})
+        }
     }
 
     @Test
-    fun newNote() = shot("04-new-note") {
-        NoteEditor(initial = null, autoFocus = false, isPinned = false, onSave = {}, onDelete = {}, onTogglePin = {})
+    fun newNote() {
+        shot("04-new-note") {
+            NoteEditor(initial = null, autoFocus = false, isPinned = false, onSave = {}, onDelete = {}, onTogglePin = {})
+        }
     }
 
     @Test
-    fun editingNote() = shot("05-editing") {
-        NoteEditor(
-            initial = sample()[0],
-            autoFocus = false,
-            isPinned = true,
-            onSave = {},
-            onDelete = {},
-            onTogglePin = {}
-        )
+    fun editingNote() {
+        shot("05-editing") {
+            NoteEditor(
+                initial = sample()[0],
+                autoFocus = false,
+                isPinned = true,
+                onSave = {},
+                onDelete = {},
+                onTogglePin = {}
+            )
+        }
     }
 }

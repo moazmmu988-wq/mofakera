@@ -10,7 +10,10 @@ data class Note(
     val created: Long,
     val updated: Long,
     val pinned: Boolean = false
-)
+) {
+    val title: String get() = titleOf(body)
+    val preview: String get() = previewOf(body)
+}
 
 /** أول سطر مش فاضي = العنوان. */
 fun titleOf(body: String): String {
